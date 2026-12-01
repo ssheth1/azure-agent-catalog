@@ -1,0 +1,49 @@
+name: Trigger auto deployment for agent-catalog-api
+
+# When this action will be executed
+on:
+  # Automatically trigger it when detected changes in repo
+  push:
+    branches: 
+      [ main ]
+    paths:
+    - '**'
+    - '.github/workflows/agent-catalog-api-AutoDeployTrigger-832a33fc-6e4e-4da0-af0b-175db4ec9a0f.yml'
+
+  # Allow manual trigger 
+  workflow_dispatch:      
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions: 
+      id-token: write #This is required for requesting the OIDC JWT Token
+      contents: read #Required when GH token is used to authenticate with private repo
+
+    steps:
+      - name: Checkout to the branch
+        uses: actions/checkout@v2
+
+      - name: Azure Login
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AGENTCATALOGAPI_AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AGENTCATALOGAPI_AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AGENTCATALOGAPI_AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push container image to registry
+        uses: azure/container-apps-deploy-action@v2
+        with:
+          appSourcePath: ${{ github.workspace }}
+          _dockerfilePathKey_: _dockerfilePath_
+          _targetLabelKey_: _targetLabel_
+          registryUrl: 
+          registryUsername: ${{ secrets.AGENTCATALOGAPI_REGISTRY_USERNAME }}
+          registryPassword: ${{ secrets.AGENTCATALOGAPI_REGISTRY_PASSWORD }}
+          containerAppName: agent-catalog-api
+          resourceGroup: agent-catalog-rg
+          imageToBuild: default/[parameters('containerAppName')]:${{ github.sha }}
+          _buildArgumentsKey_: |
+            _buildArgumentsValues_
+
+
